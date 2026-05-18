@@ -4,8 +4,6 @@ import { useListVendors, getListVendorsQueryKey, useGetVendorStats, getGetVendor
 import VendorCard from "@/components/VendorCard";
 import { ALL_STATES, CATEGORIES } from "@/lib/nigeria-states";
 
-const ACTIVE_STATES = ["Lagos", "FCT (Abuja)", "Rivers", "Kano", "Enugu"];
-
 function StateFilter({
   selectedState, setSelectedState, selectedCategory, setSelectedCategory, stats,
 }: {
@@ -24,24 +22,16 @@ function StateFilter({
             <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">{stats?.totalVendors ?? 0}</span>
           </label>
           {ALL_STATES.map((state) => {
-            const isActive = ACTIVE_STATES.includes(state);
             const cnt = stats?.stateCounts?.find((s: any) => s.state === state)?.count ?? 0;
             return (
-              <label
-                key={state}
-                className={`flex items-center gap-2.5 text-sm py-1 group ${isActive ? "cursor-pointer" : "cursor-not-allowed opacity-40"}`}
-              >
+              <label key={state} className="flex items-center gap-2.5 cursor-pointer text-sm py-1 group">
                 <input
                   type="radio" name="state-f" className="accent-accent"
                   checked={selectedState === state}
-                  onChange={() => isActive && setSelectedState(state)}
-                  disabled={!isActive}
+                  onChange={() => setSelectedState(state)}
                 />
-                <span className={`flex-1 ${isActive ? "text-foreground group-hover:text-accent transition-colors" : "text-muted-foreground"}`}>
-                  {state}
-                  {!isActive && <span className="ml-1 text-[10px]">(Soon)</span>}
-                </span>
-                {isActive && cnt > 0 && (
+                <span className="flex-1 text-foreground group-hover:text-accent transition-colors">{state}</span>
+                {cnt > 0 && (
                   <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">{cnt}</span>
                 )}
               </label>
@@ -155,9 +145,7 @@ export default function DirectoryPage() {
             >
               <option value="">All States</option>
               {ALL_STATES.map((s) => (
-                <option key={s} value={s} disabled={!ACTIVE_STATES.includes(s)}>
-                  {s}{!ACTIVE_STATES.includes(s) ? " (Soon)" : ""}
-                </option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
             <button

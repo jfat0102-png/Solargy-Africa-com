@@ -18,12 +18,9 @@ export default function Nav() {
   useEffect(() => { setMenuOpen(false); }, [location]);
 
   const links = [
-    { href: "/", label: "Directory", icon: <Home size={15} /> },
-    { href: "/blog", label: "Blog", icon: <BookOpen size={15} /> },
-    {
-      href: "/saved", label: "Saved", icon: <Bookmark size={15} />,
-      badge: savedCount > 0 ? savedCount : null,
-    },
+    { href: "/", label: "Directory", icon: <Home size={15} />, badge: null as number | null },
+    { href: "/blog", label: "Blog", icon: <BookOpen size={15} />, badge: null as number | null },
+    { href: "/saved", label: "Saved", icon: <Bookmark size={15} />, badge: savedCount > 0 ? savedCount : null },
   ];
 
   return (
