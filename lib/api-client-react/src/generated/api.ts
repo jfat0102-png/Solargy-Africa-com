@@ -5,482 +5,97 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type {
-  MutationFunction,
   QueryFunction,
   QueryKey,
-  UseMutationOptions,
-  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type {
-  HealthStatus,
-  Vendor,
-  VendorStats,
-  VendorReview,
-  BlogPost,
-  CreateVendorBody,
-  CreateReviewBody,
-  ListVendorsParams,
-  ListBlogPostsParams,
-} from "./api.schemas";
+import type { HealthStatus } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
+
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-// ---------------------------------------------------------------------------
-// Health
-// ---------------------------------------------------------------------------
+/**
+ * Returns server health status
+ * @summary Health check
+ */
+export const getHealthCheckUrl = () => {
+  return `/api/healthz`;
+};
 
-export const getHealthCheckUrl = () => `/api/healthz`;
+export const healthCheck = async (
+  options?: RequestInit,
+): Promise<HealthStatus> => {
+  return customFetch<HealthStatus>(getHealthCheckUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
 
-export const healthCheck = async (options?: RequestInit): Promise<HealthStatus> =>
-  customFetch<HealthStatus>(getHealthCheckUrl(), { ...options, method: "GET" });
-
-export const getHealthCheckQueryKey = () => [`/api/healthz`] as const;
+export const getHealthCheckQueryKey = () => {
+  return [`/api/healthz`] as const;
+};
 
 export const getHealthCheckQueryOptions = <
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>;
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof healthCheck>>,
+    TError,
+    TData
+  >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
+
   const queryKey = queryOptions?.queryKey ?? getHealthCheckQueryKey();
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof healthCheck>>> = ({ signal }) =>
-    healthCheck({ signal, ...requestOptions });
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof healthCheck>>> = ({
+    signal,
+  }) => healthCheck({ signal, ...requestOptions });
+
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof healthCheck>>, TError, TData
+    Awaited<ReturnType<typeof healthCheck>>,
+    TError,
+    TData
   > & { queryKey: QueryKey };
 };
 
-export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>;
+export type HealthCheckQueryResult = NonNullable<
+  Awaited<ReturnType<typeof healthCheck>>
+>;
 export type HealthCheckQueryError = ErrorType<unknown>;
 
-export const useHealthCheck = <
+/**
+ * @summary Health check
+ */
+
+export function useHealthCheck<
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>;
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof healthCheck>>,
+    TError,
+    TData
+  >;
   request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
 
-// ---------------------------------------------------------------------------
-// Vendors — list
-// ---------------------------------------------------------------------------
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
 
-export const getListVendorsUrl = (params?: ListVendorsParams) => {
-  const search = new URLSearchParams();
-  if (params?.q) search.set("q", params.q);
-  if (params?.state) search.set("state", params.state);
-  if (params?.category) search.set("category", params.category);
-  if (params?.featured !== undefined) search.set("featured", String(params.featured));
-  const qs = search.toString();
-  return `/api/vendors${qs ? `?${qs}` : ""}`;
-};
-
-export const listVendors = async (
-  params?: ListVendorsParams,
-  options?: RequestInit,
-): Promise<Vendor[]> =>
-  customFetch<Vendor[]>(getListVendorsUrl(params), { ...options, method: "GET" });
-
-export const getListVendorsQueryKey = (params?: ListVendorsParams) =>
-  [`/api/vendors`, ...(params ? [params] : [])] as const;
-
-export const getListVendorsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listVendors>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListVendorsParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getListVendorsQueryKey(params);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendors>>> = ({ signal }) =>
-    listVendors(params, { signal, ...requestOptions });
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listVendors>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type ListVendorsQueryResult = NonNullable<Awaited<ReturnType<typeof listVendors>>>;
-export type ListVendorsQueryError = ErrorType<unknown>;
-
-export const useListVendors = <
-  TData = Awaited<ReturnType<typeof listVendors>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListVendorsParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getListVendorsQueryOptions(params, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
-
-// ---------------------------------------------------------------------------
-// Vendors — get single
-// ---------------------------------------------------------------------------
-
-export const getGetVendorUrl = (id: number) => `/api/vendors/${id}`;
-
-export const getVendor = async (id: number, options?: RequestInit): Promise<Vendor> =>
-  customFetch<Vendor>(getGetVendorUrl(id), { ...options, method: "GET" });
-
-export const getGetVendorQueryKey = (id: number) => [`/api/vendors/${id}`] as const;
-
-export const getGetVendorQueryOptions = <
-  TData = Awaited<ReturnType<typeof getVendor>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetVendorQueryKey(id);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendor>>> = ({ signal }) =>
-    getVendor(id, { signal, ...requestOptions });
-  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getVendor>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetVendorQueryResult = NonNullable<Awaited<ReturnType<typeof getVendor>>>;
-export type GetVendorQueryError = ErrorType<unknown>;
-
-export const useGetVendor = <
-  TData = Awaited<ReturnType<typeof getVendor>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getGetVendorQueryOptions(id, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
-
-// ---------------------------------------------------------------------------
-// Vendors — stats
-// ---------------------------------------------------------------------------
-
-export const getGetVendorStatsUrl = () => `/api/vendors/stats`;
-
-export const getVendorStats = async (options?: RequestInit): Promise<VendorStats> =>
-  customFetch<VendorStats>(getGetVendorStatsUrl(), { ...options, method: "GET" });
-
-export const getGetVendorStatsQueryKey = () => [`/api/vendors/stats`] as const;
-
-export const getGetVendorStatsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getVendorStats>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getVendorStats>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetVendorStatsQueryKey();
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorStats>>> = ({ signal }) =>
-    getVendorStats({ signal, ...requestOptions });
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getVendorStats>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetVendorStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorStats>>>;
-export type GetVendorStatsQueryError = ErrorType<unknown>;
-
-export const useGetVendorStats = <
-  TData = Awaited<ReturnType<typeof getVendorStats>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getVendorStats>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getGetVendorStatsQueryOptions(options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
-
-// ---------------------------------------------------------------------------
-// Vendors — reviews
-// ---------------------------------------------------------------------------
-
-export const getGetVendorReviewsUrl = (vendorId: number) => `/api/vendors/${vendorId}/reviews`;
-
-export const getVendorReviews = async (
-  vendorId: number,
-  options?: RequestInit,
-): Promise<VendorReview[]> =>
-  customFetch<VendorReview[]>(getGetVendorReviewsUrl(vendorId), { ...options, method: "GET" });
-
-export const getGetVendorReviewsQueryKey = (vendorId: number) =>
-  [`/api/vendors/${vendorId}/reviews`] as const;
-
-export const getGetVendorReviewsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getVendorReviews>>,
-  TError = ErrorType<unknown>,
->(
-  vendorId: number,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getVendorReviews>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetVendorReviewsQueryKey(vendorId);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorReviews>>> = ({ signal }) =>
-    getVendorReviews(vendorId, { signal, ...requestOptions });
-  return { queryKey, queryFn, enabled: !!vendorId, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getVendorReviews>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetVendorReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorReviews>>>;
-export type GetVendorReviewsQueryError = ErrorType<unknown>;
-
-export const useGetVendorReviews = <
-  TData = Awaited<ReturnType<typeof getVendorReviews>>,
-  TError = ErrorType<unknown>,
->(
-  vendorId: number,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getVendorReviews>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getGetVendorReviewsQueryOptions(vendorId, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
-
-// ---------------------------------------------------------------------------
-// Vendors — create
-// ---------------------------------------------------------------------------
-
-export const getCreateVendorUrl = () => `/api/vendors`;
-
-export const createVendor = async (
-  body: { data: CreateVendorBody },
-  options?: RequestInit,
-): Promise<Vendor> =>
-  customFetch<Vendor>(getCreateVendorUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(body.data),
-  });
-
-export const useCreateVendor = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createVendor>>,
-    TError,
-    { data: CreateVendorBody },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createVendor>>,
-  TError,
-  { data: CreateVendorBody },
-  TContext
-> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createVendor>>,
-    { data: CreateVendorBody }
-  > = (props) => createVendor(props, requestOptions);
-  return useMutation<
-    Awaited<ReturnType<typeof createVendor>>,
-    TError,
-    { data: CreateVendorBody },
-    TContext
-  >({ mutationFn, ...mutationOptions });
-};
-
-// ---------------------------------------------------------------------------
-// Reviews — create
-// ---------------------------------------------------------------------------
-
-export const getCreateReviewUrl = () => `/api/reviews`;
-
-export const createReview = async (
-  body: { data: CreateReviewBody },
-  options?: RequestInit,
-): Promise<VendorReview> =>
-  customFetch<VendorReview>(getCreateReviewUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(body.data),
-  });
-
-export const useCreateReview = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createReview>>,
-    TError,
-    { data: CreateReviewBody },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createReview>>,
-  TError,
-  { data: CreateReviewBody },
-  TContext
-> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createReview>>,
-    { data: CreateReviewBody }
-  > = (props) => createReview(props, requestOptions);
-  return useMutation<
-    Awaited<ReturnType<typeof createReview>>,
-    TError,
-    { data: CreateReviewBody },
-    TContext
-  >({ mutationFn, ...mutationOptions });
-};
-
-// ---------------------------------------------------------------------------
-// Blog — list
-// ---------------------------------------------------------------------------
-
-export const getListBlogPostsUrl = (params?: ListBlogPostsParams) => {
-  const search = new URLSearchParams();
-  if (params?.tag) search.set("tag", params.tag);
-  const qs = search.toString();
-  return `/api/blog${qs ? `?${qs}` : ""}`;
-};
-
-export const listBlogPosts = async (
-  params?: ListBlogPostsParams,
-  options?: RequestInit,
-): Promise<BlogPost[]> =>
-  customFetch<BlogPost[]>(getListBlogPostsUrl(params), { ...options, method: "GET" });
-
-export const getListBlogPostsQueryKey = (params?: ListBlogPostsParams) =>
-  [`/api/blog`, ...(params ? [params] : [])] as const;
-
-export const getListBlogPostsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listBlogPosts>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListBlogPostsParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listBlogPosts>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getListBlogPostsQueryKey(params);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listBlogPosts>>> = ({ signal }) =>
-    listBlogPosts(params, { signal, ...requestOptions });
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listBlogPosts>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type ListBlogPostsQueryResult = NonNullable<Awaited<ReturnType<typeof listBlogPosts>>>;
-export type ListBlogPostsQueryError = ErrorType<unknown>;
-
-export const useListBlogPosts = <
-  TData = Awaited<ReturnType<typeof listBlogPosts>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListBlogPostsParams,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listBlogPosts>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getListBlogPostsQueryOptions(params, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
-
-// ---------------------------------------------------------------------------
-// Blog — get single
-// ---------------------------------------------------------------------------
-
-export const getGetBlogPostUrl = (slug: string) => `/api/blog/${slug}`;
-
-export const getBlogPost = async (slug: string, options?: RequestInit): Promise<BlogPost> =>
-  customFetch<BlogPost>(getGetBlogPostUrl(slug), { ...options, method: "GET" });
-
-export const getGetBlogPostQueryKey = (slug: string) => [`/api/blog/${slug}`] as const;
-
-export const getGetBlogPostQueryOptions = <
-  TData = Awaited<ReturnType<typeof getBlogPost>>,
-  TError = ErrorType<unknown>,
->(
-  slug: string,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getBlogPost>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetBlogPostQueryKey(slug);
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBlogPost>>> = ({ signal }) =>
-    getBlogPost(slug, { signal, ...requestOptions });
-  return { queryKey, queryFn, enabled: !!slug, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getBlogPost>>, TError, TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetBlogPostQueryResult = NonNullable<Awaited<ReturnType<typeof getBlogPost>>>;
-export type GetBlogPostQueryError = ErrorType<unknown>;
-
-export const useGetBlogPost = <
-  TData = Awaited<ReturnType<typeof getBlogPost>>,
-  TError = ErrorType<unknown>,
->(
-  slug: string,
-  options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getBlogPost>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
-  const queryOptions = getGetBlogPostQueryOptions(slug, options);
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
-  query.queryKey = queryOptions.queryKey;
-  return query;
-};
+  return { ...query, queryKey: queryOptions.queryKey };
+}
